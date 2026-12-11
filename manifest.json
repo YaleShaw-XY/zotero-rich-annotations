@@ -1,0 +1,14 @@
+{
+  "manifest_version": 2,
+  "name": "Rich Annotations (Markdown + KaTeX)",
+  "version": "0.1.6",
+  "description": "在 Zotero 批注里渲染 Markdown 与 KaTeX 公式。批注正文以 Markdown 源码保存在 Zotero 原生的 comment 字段里，随 Zotero 同步；装有本插件的设备看到渲染结果，未安装的设备看到可读源码。",
+  "author": "DeepSeek Harness",
+  "applications": {
+    "zotero": {
+      "id": "rich-annotations@dsh.local",
+      "strict_min_version": "6.999",
+      "strict_max_version": "99.*"
+    }
+  }
+}
