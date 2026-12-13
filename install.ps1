@@ -123,6 +123,19 @@ if ($wasRunning) {
   Write-Host 'Zotero closed for the update.'
 }
 
+# --------------------------------------------------------- display metadata ----
+# Zotero's add-on manager renders the *cached* entry in extensions.json, not the
+# manifest inside the xpi. If the cache says the wrong name (or points at icons
+# that are not in our xpi) the plugin list lies about what is installed, so
+# always derive name/description/creator/icons from the manifest we just packed.
+$Locale = [ordered]@{}
+$Locale.name = if ($manifest.name) { [string]$manifest.name } else { $AddonId }
+$Locale.description = if ($manifest.description) { [string]$manifest.description } else { $null }
+$Locale.creator = if ($manifest.author) { [string]$manifest.author } else { $null }
+$Locale.homepageURL = if ($manifest.homepage_url) { [string]$manifest.homepage_url } else { $null }
+$ManifestIcons = $null
+if ($manifest.PSObject.Properties.Name -contains 'icons') { $ManifestIcons = $manifest.icons }
+
 # ----------------------------------------------------------- copy + register ----
 $extensionsDir = Join-Path $profile 'extensions'
 New-Item -ItemType Directory -Force -Path $extensionsDir | Out-Null
@@ -150,6 +163,10 @@ if ($json -match [regex]::Escape('"' + $AddonId + '"')) {
     $entry.appDisabled = $false
     $entry.softDisabled = $false
     $entry.visible = $true
+    $entry.defaultLocale = [pscustomobject]$Locale
+    $entry.iconURL = $null
+    if ($ManifestIcons) { $entry.icons = $ManifestIcons }
+    elseif ($entry.PSObject.Properties.Name -contains 'icons') { $entry.PSObject.Properties.Remove('icons') }
     $json = $data | ConvertTo-Json -Depth 24 -Compress
     [System.IO.File]::WriteAllText($extensionsJson, $json, $utf8)
     Write-Host "extensions.json entry refreshed (version $Version)." -ForegroundColor Green
@@ -171,12 +188,7 @@ else {
     installOrigins = $null
     manifestVersion = 2
     optionsURL = $null
-    defaultLocale = [ordered]@{
-      name = 'Rich Annotations (Markdown + KaTeX)'
-      description = 'Render Markdown and KaTeX inside Zotero annotations.'
-      creator = 'rich-annotations'
-      homepageURL = $null
-    }
+    defaultLocale = $Locale
     visible = $true
     active = $true
     userDisabled = $false
@@ -200,6 +212,7 @@ else {
     rootURI = $rootUri
     installTelemetryInfo = [ordered]@{ source = 'about:addons'; method = 'install-from-file' }
   }
+  if ($ManifestIcons) { $entry['icons'] = $ManifestIcons }
   $entryJson = $entry | ConvertTo-Json -Depth 12 -Compress
   $index = $json.LastIndexOf(']')
   if ($index -lt 0) { throw 'extensions.json is not the expected {"schemaVersion":..,"addons":[..]} shape.' }
