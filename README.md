@@ -3,7 +3,7 @@
 把 Zotero 原生批注变成可渲染的富文本卡片：**Markdown + KaTeX 公式 + 图片**，正文以 Markdown 源码存在批注的 `comment` 字段里，随 Zotero 正常同步。装了本插件的设备看到渲染结果，没装的设备看到可读源码——不会丢数据、不会乱码。
 
 - Zotero 插件 id：`rich-annotations@dsh.local`
-- 版本：**0.1.6**（Zotero 7 / `strict_min_version` 6.999）
+- 版本：**0.1.7**（Zotero 7–10，声明 `strict_min_version` 6.999 / `strict_max_version` 10.*）
 - 配套仓库：[zotero-dsh-reader](https://github.com/YaleShaw-XY/zotero-dsh-reader)（DSH 阅读器集成，会把 AI 回答直接插成这种批注）
 
 ## 数据格式
@@ -95,6 +95,7 @@ install.ps1      构建 + 安装
 
 ## 变更
 
+- **0.1.7**：修「启动后过一会儿（约 80 秒）再打开的阅读器没有 `MD` 按钮」。原来只在 `onStartup` 里 `integrateAll()` 一次，再用 `startIntegrateTicker()`（2 秒 × 40 次）兜底扫描，之后就再也不管新开的阅读器；改为注册 `Zotero.Reader.registerEventListener('renderToolbar', …)`，每次阅读器建工具栏都会插按钮，ticker 退化为兜底。另外 `manifest.json` 补 `update_url`（Zotero 10 缺这个字段会判 `Extension is invalid`，0.1.6 就是因此装不上）；补 GitHub Releases + `update.json` 自动更新链路。
 - **0.1.6**：编辑弹窗支持直接改富文本。新增 `富文本` 标签并设为默认（`contenteditable` 的 `.dsh-rich-wysiwyg`，KaTeX 公式作为只读原子），离开该标签或保存时用 `htmlToMarkdown()` 把 DOM 序列化回 Markdown；`renderMath` 把原始 LaTeX 记在 `data-tex` 上，避免序列化时读到 MathML 文本。弹窗可拖标题栏移动、可拖右下角缩放，默认 860×760。
 - **0.1.5**：卡片可拖动（标题栏）、可缩放（右下角）、双击标题栏复位；定位改为按真实尺寸测量 + 到边缘翻转/夹紧；滚动页面或点空白处关闭；`mousedown` 不再被拦截，图标恢复原生拖动换位能力。
 - **0.1.3**：笔记与批注卡片支持图片（`![说明](路径)` → 内联 base64），修 `Zotero.File.getBinaryContentsAsync` 返回二进制字符串导致图片 0 字节的问题。
@@ -110,3 +111,22 @@ install.ps1      构建 + 安装
 - 只在 Zotero 7 的 PDF 阅读器里验证过（Zotero 10.0.10）。
 - 卡片定位依赖 PDF.js 视图坐标，高 DPI / 多屏缩放下若图标偏移，滚动一下或重开这篇 PDF 即可重新测量。
 - `.zotero-ft-cache` 与全文索引跟本插件无关；中文全文检索是 Zotero 自己的分词问题。
+
+## 官方来源与许可
+
+**唯一官方来源**是本仓库：
+
+- 源码：<https://github.com/YaleShaw-XY/zotero-rich-annotations>
+- 下载：<https://github.com/YaleShaw-XY/zotero-rich-annotations/releases/latest>，文件名为 `rich-annotations-<版本>.xpi`
+- 自动更新走 `update.json`（`manifest.json` 里的 `update_url` 指向本仓库 main 分支）
+
+v0.1.7 校核值（下载后可比对）：
+
+| 文件 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `rich-annotations-0.1.7.xpi` | 106032 字节 | `a4fd20d156552f0a4fb0db8021baf273003f2669394095d79860d43ea0ce9698` |
+
+许可：[MIT](LICENSE)（第三方组件 KaTeX 同为 MIT，见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。fork、修改、再分发都允许，但请务必：
+
+1. 改掉 `manifest.json` 里的插件 id `rich-annotations@dsh.local` 和 `update_url`——两份同 id 的包会在用户机器上互相顶掉；
+2. 不要用改过的包冒充本仓库的发布。
