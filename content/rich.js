@@ -24,12 +24,15 @@ var RichAnnotations = (function () {
   const PREF_BASE = 'extensions.zotero.rich-annotations.'
   const CARD_CLASS = 'dsh-rich-card'
   const POPUP_CLASS = 'dsh-rich-popup'
+  const PLUGIN_ID = 'rich-annotations@dsh.local'
+  const TOOLBAR_BUTTON_ID = 'dsh-rich-toolbar'
   // Shared across every hooked document so diagnostics are never overwritten.
   const lastClick = { at: 0, clientX: 0, clientY: 0, target: '', pageIndex: -1, entries: 0, reason: '' }
   // Warm annotation cache: hit-testing must be synchronous so a click can be
   // swallowed before Zotero opens its own annotation popup.
   const annotationCache = { itemID: 0, at: 0, entries: [] }
   let annotationNotifierID = null
+  let toolbarListener = null
 
   async function refreshAnnotationCache(reader) {
     if (!reader) return annotationCache
@@ -1355,33 +1358,85 @@ var RichAnnotations = (function () {
 
   // ------------------------------------------------------- reader UI hooks
 
-  function ensureToolbarButton(reader) {
+  function createToolbarButton(doc, reader) {
+    const button = doc.createElement('button')
+    button.id = TOOLBAR_BUTTON_ID
+    button.className = 'toolbar-button'
+    button.title = '新建富文本批注（Markdown + KaTeX）'
+    button.textContent = 'MD'
+    button.style.cssText = 'font-size:12px;font-weight:700;letter-spacing:.5px;padding:0 6px;color:#1f4fd8'
+    button.addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      const win = doc.defaultView
+      const selection = currentSelection(reader)
+      const quote = selection ? selection.text.split('\n').map((line) => '> ' + line).join('\n') + '\n\n' : ''
+      openEditor(win, { reader, initialBody: quote })
+    })
+    return button
+  }
+
+  function hasToolbarButton(reader) {
     for (const doc of readerDocs(reader)) {
       try {
-        const toolbar = doc.querySelector('.toolbar')
-        if (!toolbar) continue
-        if (doc.getElementById('dsh-rich-toolbar')) return
-        const button = doc.createElement('button')
-        button.id = 'dsh-rich-toolbar'
-        button.className = 'toolbar-button'
-        button.title = '新建富文本批注（Markdown + KaTeX）'
-        button.textContent = 'MD'
-        button.style.cssText = 'font-size:12px;font-weight:700;letter-spacing:.5px;padding:0 6px;color:#1f4fd8'
-        button.addEventListener('click', (event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          const win = doc.defaultView
-          const selection = currentSelection(reader)
-          const quote = selection ? selection.text.split('\n').map((line) => '> ' + line).join('\n') + '\n\n' : ''
-          openEditor(win, { reader, initialBody: quote })
-        })
-        const anchor = doc.querySelector('#context-pane-toggle') || toolbar.lastElementChild
-        toolbar.insertBefore(button, anchor)
-        return
+        if (doc.getElementById(TOOLBAR_BUTTON_ID)) return true
+      } catch (e) { /* ignore */ }
+    }
+    return false
+  }
+
+  function insertToolbarButton(doc, reader) {
+    try {
+      const toolbar = doc.querySelector('.toolbar')
+      if (!toolbar) return false
+      const anchor = doc.querySelector('#context-pane-toggle') || toolbar.lastElementChild
+      toolbar.insertBefore(createToolbarButton(doc, reader), anchor)
+      return true
+    } catch (e) {
+      return false
+    }
+  }
+
+  function ensureToolbarButton(reader) {
+    if (hasToolbarButton(reader)) return
+    for (const doc of readerDocs(reader)) {
+      if (insertToolbarButton(doc, reader)) return
+    }
+  }
+
+  // Zotero fires 'renderToolbar' for every reader that starts rendering, even
+  // ones opened long after plugin startup — polling ticks alone miss those.
+  // The event's `append` hook is the supported way to add a button, so prefer
+  // it and fall back to DOM insertion when it is unavailable.
+  function registerToolbarListener() {
+    if (toolbarListener) return
+    toolbarListener = (event) => {
+      try {
+        const { reader, doc, append } = event || {}
+        if (reader) integrateReader(reader)
+        if (!reader || !doc || hasToolbarButton(reader)) return
+        if (typeof append === 'function') {
+          append(createToolbarButton(doc, reader))
+          return
+        }
+        insertToolbarButton(doc, reader)
       } catch (e) {
-        // try next document
+        log('toolbar: ' + (e && e.message))
       }
     }
+    try {
+      Zotero.Reader.registerEventListener('renderToolbar', toolbarListener, PLUGIN_ID)
+    } catch (e) {
+      log('registerToolbar failed: ' + (e && e.message))
+      toolbarListener = null
+    }
+  }
+
+  function unregisterToolbarListener() {
+    if (!toolbarListener) return
+    try { Zotero.Reader.unregisterEventListener?.('renderToolbar', toolbarListener) } catch (e) { /* ignore */ }
+    try { Zotero.Reader._registeredListeners?.get('renderToolbar')?.delete(toolbarListener) } catch (e) { /* ignore */ }
+    toolbarListener = null
   }
 
   function integrateReader(reader) {
@@ -1981,6 +2036,7 @@ var RichAnnotations = (function () {
         },
       }, ['annotation'], 'dsh-rich-annotations')
     } catch (e) { /* ignore */ }
+    registerToolbarListener()
     integrateAll()
     setTimeout(integrateAll, 1200)
     setTimeout(integrateAll, 3000)
@@ -2005,6 +2061,7 @@ var RichAnnotations = (function () {
         annotationNotifierID = null
       }
     } catch (e) { /* ignore */ }
+    unregisterToolbarListener()
     for (const reader of readerList()) {
       for (const doc of readerDocs(reader)) stopObserver(doc)
     }
