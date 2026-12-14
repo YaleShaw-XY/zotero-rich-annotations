@@ -1,0 +1,18 @@
+{
+  "addons": {
+    "rich-annotations@dsh.local": {
+      "updates": [
+        {
+          "version": "0.1.7",
+          "update_link": "https://github.com/YaleShaw-XY/zotero-rich-annotations/releases/latest/download/rich-annotations-0.1.7.xpi",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "6.999",
+              "strict_max_version": "10.*"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -20,6 +20,9 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $AddonId = 'rich-annotations@dsh.local'
+# Zotero 10 refuses to load a plugin whose manifest has no update_url, so this
+# must match manifest.json exactly.
+$UpdateUrl = 'https://raw.githubusercontent.com/YaleShaw-XY/zotero-rich-annotations/main/update.json'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $DistDir = Join-Path $Root 'dist'
 
@@ -158,6 +161,7 @@ if ($json -match [regex]::Escape('"' + $AddonId + '"')) {
     $entry.sourceURI = ('file:///' + ($installedXpi -replace '\\', '/'))
     $entry.rootURI = ('jar:file:///' + ($installedXpi -replace '\\', '/') + '!/')
     $entry.updateDate = $now
+    $entry.updateURL = $UpdateUrl
     $entry.active = $true
     $entry.userDisabled = $false
     $entry.appDisabled = $false
@@ -184,7 +188,7 @@ else {
     version = $Version
     type = 'extension'
     loader = $null
-    updateURL = $null
+    updateURL = $UpdateUrl
     installOrigins = $null
     manifestVersion = 2
     optionsURL = $null
@@ -205,7 +209,7 @@ else {
     foreignInstall = $true
     strictCompatibility = $true
     location = 'app-profile'
-    targetApplications = @([ordered]@{ id = 'zotero@zotero.org'; minVersion = '6.999'; maxVersion = '99.*' })
+    targetApplications = @([ordered]@{ id = 'zotero@zotero.org'; minVersion = '6.999'; maxVersion = '10.*' })
     signedState = 0
     seen = $true
     dependencies = @()
